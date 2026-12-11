@@ -1,0 +1,424 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Self-hosting AI models or paying an API: cost and security</title>
+<style>
+@font-face { font-family: "Fira Sans"; font-weight: 400; font-style: normal; src: url(fonts/fira-sans-latin-400-normal.woff2); }
+@font-face { font-family: "Fira Sans"; font-weight: 400; font-style: italic; src: url(fonts/fira-sans-latin-400-italic.woff2); }
+@font-face { font-family: "Fira Sans"; font-weight: 500; font-style: normal; src: url(fonts/fira-sans-latin-500-normal.woff2); }
+@font-face { font-family: "Fira Sans"; font-weight: 600; font-style: normal; src: url(fonts/fira-sans-latin-600-normal.woff2); }
+@font-face { font-family: "Fira Sans"; font-weight: 700; font-style: normal; src: url(fonts/fira-sans-latin-700-normal.woff2); }
+@font-face { font-family: "Fira Mono"; font-weight: 400; src: url(fonts/fira-mono-latin-400-normal.woff2); }
+:root { --dark: #22313a; --text: #2e3b42; --orange: #e8821e; --teal: #5b7880; --muted: #7a8b91; --light: #c5cdd0; --tint: #f3f5f6; --peach: #fcebdb; --grid: #e3e8ea; }
+@page { size: A4; margin: 18mm 19mm 20mm 19mm; }
+html { font-family: "Fira Sans", sans-serif; font-size: 10.2pt; color: var(--text); line-height: 1.52; }
+body { margin: 0; }
+h1, h2, h3 { color: var(--dark); line-height: 1.2; font-weight: 600; }
+h2 { font-size: 17pt; margin: 0 0 10pt; padding-bottom: 5pt; border-bottom: 1.5pt solid var(--orange); break-after: avoid; }
+h3 { font-size: 12pt; margin: 14pt 0 5pt; break-after: avoid; }
+p { margin: 0 0 7pt; text-align: left; }
+ul { margin: 0 0 8pt; padding-left: 15pt; }
+li { margin-bottom: 3pt; }
+li::marker { color: var(--orange); }
+strong { color: var(--dark); font-weight: 600; }
+code, .mono { font-family: "Fira Mono", monospace; font-size: 8.8pt; color: var(--dark); }
+a { color: var(--orange); text-decoration: none; }
+section.chapter { break-before: page; }
+.kicker { font-size: 9pt; font-weight: 600; letter-spacing: 1.6pt; color: var(--orange); text-transform: uppercase; }
+table { border-collapse: collapse; width: 100%; margin: 4pt 0 10pt; font-size: 9pt; break-inside: avoid; }
+th { text-align: left; font-weight: 600; font-size: 7.8pt; letter-spacing: 0.6pt; text-transform: uppercase; color: var(--teal); border-bottom: 1pt solid var(--light); padding: 4pt 6pt; vertical-align: bottom; }
+td { border-bottom: 0.6pt solid var(--grid); padding: 4pt 6pt; vertical-align: top; }
+td:first-child { font-weight: 600; color: var(--dark); }
+td.num, th.num { text-align: right; white-space: nowrap; }
+tr.api td { color: var(--teal); }
+tr.hl td { background: var(--peach); }
+.formula { background: var(--tint); border-left: 3pt solid var(--orange); padding: 7pt 12pt; margin: 6pt 0 10pt; font-family: "Fira Mono", monospace; font-size: 9.6pt; color: var(--dark); break-inside: avoid; }
+.box { background: var(--tint); border-radius: 4pt; padding: 8pt 12pt; margin: 6pt 0 10pt; break-inside: avoid; }
+.box.why { background: var(--peach); }
+.box .label { display: block; font-size: 7.8pt; font-weight: 600; letter-spacing: 1.2pt; text-transform: uppercase; color: var(--orange); margin-bottom: 2pt; }
+.box p:last-child, .box ul:last-child { margin-bottom: 0; }
+figure { margin: 6pt 0 12pt; break-inside: avoid; }
+figure img { width: 100%; display: block; }
+figcaption { font-size: 8.6pt; color: var(--muted); margin-top: 3pt; }
+.two { display: grid; grid-template-columns: 1fr 1fr; gap: 12pt; }
+/* diagrams */
+.flow { display: flex; align-items: stretch; gap: 0; margin: 8pt 0 12pt; break-inside: avoid; }
+.flow .node { flex: 1; border: 1pt solid var(--dark); border-radius: 4pt; padding: 6pt 7pt; font-size: 8.6pt; text-align: center; background: #fff; }
+.flow .node b { display: block; font-size: 9.4pt; color: var(--dark); font-weight: 600; margin-bottom: 1pt; }
+.flow .node.hot { background: var(--peach); border-color: var(--orange); }
+.flow .arrow { width: 16pt; display: flex; align-items: center; justify-content: center; color: var(--teal); font-size: 12pt; }
+/* cover */
+.cover { height: 255mm; display: flex; flex-direction: column; }
+.cover h1 { font-size: 30pt; margin: 70mm 0 8pt; font-weight: 700; }
+.cover .rule { width: 95mm; border-top: 1.5pt solid var(--orange); margin: 6pt 0 10pt; }
+.cover .sub { font-size: 13pt; color: var(--teal); }
+.cover .who { margin-top: auto; font-size: 10pt; line-height: 1.7; }
+.cover .who .m { color: var(--muted); }
+.toc { columns: 2; column-gap: 18pt; font-size: 9.6pt; margin-bottom: 10pt; }
+.toc div { break-inside: avoid; margin-bottom: 2pt; }
+.find li { margin-bottom: 5pt; }
+.small { font-size: 8.8pt; color: var(--muted); }
+.gloss td:first-child { width: 26%; }
+.gloss td { padding: 2.6pt 6pt; }
+</style>
+</head>
+<body>
+
+<!-- ============================ COVER ============================ -->
+<div class="cover">
+  <div class="kicker">Cloud computing · Mini-project · Topic 6: AI in cloud, cost &amp; security</div>
+  <h1>Self-hosting AI models<br>or paying an API: cost and security</h1>
+  <div class="rule"></div>
+  <div class="sub">Final report</div>
+  <div class="who">
+    <strong>ER RABHI Ayoub</strong> (2660034)<br>
+    <strong>JELLOULI Mossab</strong> (2660030)<br>
+    <span class="m">Lecturer: Thoai Nam · HPC Lab, Faculty of Computer Science and Technology</span><br>
+    <span class="m">HCMC University of Technology · December 2026</span><br>
+    <span class="m">Source code and every measurement: </span><a href="https://github.com/M-Jel/cloud-ai-cost-and-security">github.com/M-Jel/cloud-ai-cost-and-security</a>
+  </div>
+</div>
+
+<!-- ============================ SUMMARY ============================ -->
+<section class="chapter">
+<p class="kicker">How to read this report</p>
+<p>This report is written for a reader who knows computers and the cloud well, but not necessarily how AI models are run. <strong>Section 2 gives the background</strong> needed for the rest: what inference is, how the models work, how we judge their quality, and how load tests and latency percentiles work. Readers who know these topics can go straight to section 3. A glossary is at the end (appendix B).</p>
+
+<div class="toc">
+  <div>Summary</div>
+  <div>1. Question and scenario</div>
+  <div>2. Background</div>
+  <div>3. Method</div>
+  <div>4. Results</div>
+  <div>5. Security and privacy</div>
+  <div>6. What we recommend</div>
+  <div>7. Limitations</div>
+  <div>Conclusion</div>
+  <div>A. The cost model, worked example</div>
+  <div>B. Glossary</div>
+  <div>References</div>
+</div>
+
+<h2>Summary</h2>
+<p>A company that wants to use an AI model can either <strong>pay an API</strong> per request (the provider runs the model) or <strong>host the model itself</strong> on a GPU server paid by the hour. We measured three open models on two free GPUs, priced the results with public AWS prices, and compared them with the APIs that do the same job.</p>
+<ul class="find">
+  <li><strong>Transcription is worth self-hosting at moderate volume.</strong> Whisper large-v3-turbo on an AWS <code>g4dn.xlarge</code> (T4 GPU) beats Groq, which serves the very same model, as soon as the server is busy more than 19 % of the time on-demand, or 6 % on spot. That is about 620,000 transcriptions of 66 s per month on-demand.</li>
+  <li><strong>Document extraction is not, with a small model.</strong> Gemini 3.1 Flash-Lite is cheaper than any on-demand GPU at any volume, more accurate (100 % of fields right against 96.7 %) and about four times faster than our 2-billion-parameter model.</li>
+  <li><strong>Utilization decides more than the GPU.</strong> A server costs the same when idle: at 10 % utilization each request costs ten times more than at full load. The volume at which a server pays off depends only on its hourly price and the API price, not on its speed.</li>
+  <li><strong>The cheapest GPU is not always the cheapest option.</strong> Under load, the T4 delivers 62 % of our laptop GPU's throughput for audio but only 33 % for vision, and it cannot meet our latency target for a page at all.</li>
+  <li><strong>For bigger models</strong>, a simple projection says self-hosting stays cheaper up to about 5.5 billion parameters for extraction and 14 billion for transcription, if the GPU is kept busy.</li>
+  <li><strong>Self-hosting keeps the data at home, but security becomes our job.</strong> With an API every document leaves the company. With our own server nothing leaves the machine or the chosen AWS region, but we must close ports, manage keys and patch the software ourselves.</li>
+</ul>
+</section>
+
+<!-- ============================ 1 ============================ -->
+<section class="chapter">
+<h2>1. Question and scenario</h2>
+<p><strong>From what usage volume is it cheaper to host an AI model yourself than to pay an API per request? And what changes for the security and the privacy of the data?</strong></p>
+<p>In cloud terms, the two options are two service models:</p>
+<ul>
+  <li><strong>An API</strong> is "model as a service", close to SaaS: Google, Groq or OpenAI run the model on their own hardware, and we pay per request (per token, per second of audio). The price per request is the same at any volume, and an idle month costs nothing.</li>
+  <li><strong>Self-hosting</strong> means renting a virtual machine with a GPU (IaaS), on-demand or spot, or using a machine we already own. We pay every hour, busy or not. The more requests the machine serves, the cheaper each one becomes.</li>
+</ul>
+<p>Somewhere the two costs cross: the <strong>break-even point</strong>. Our goal was to find it with measurements rather than spec sheets, for three workloads that resemble a small catalog of AI services: reading a document, transcribing speech and generating an image.</p>
+<p><strong>Assumptions about the context.</strong> The use case is a company that processes car repair quotes, which contain personal data. We therefore priced the cloud in the AWS Paris region (data stays in the EU, see section 5) and the laptop's electricity at the French regulated tariff. These are choices of scenario: changing them would move the laptop figures slightly, but not any conclusion.</p>
+<p><strong>Changes since our project introduction.</strong> We first planned to compare local hardware with Microsoft Azure, and to use Qwen3-ASR for audio. We moved to <strong>AWS</strong> because its on-demand and spot prices are public and machine-readable, and because its GPUs match the ones we could test for free (section 3.3). We moved to <strong>Whisper</strong> because Groq serves exactly this model as an API: the audio comparison then measures only the way the model is served, not two different models.</p>
+<p>The budget was zero: no AWS instance was ever launched. Two free GPUs stand in for the cloud GPUs, and public AWS prices are applied to what they measure.</p>
+</section>
+
+<!-- ============================ 2 ============================ -->
+<section style="margin-top:18pt">
+<h2>2. Background</h2>
+<p>This section explains the concepts the rest of the report relies on. Each part ends with why it matters for our results.</p>
+
+<h3>2.1 Models, parameters, training and inference</h3>
+<p>A neural network model is, in practice, a large file of numbers called <strong>parameters</strong> or <strong>weights</strong>. They are learned once, during <strong>training</strong>, which needs huge computing resources and is done by the model's authors. Using the trained model on a new input is called <strong>inference</strong>. Inference is what a company pays for, whether through an API or on its own GPU, and it is the only thing measured in this project.</p>
+<p>Model sizes are given in parameters: our vision model has 2 billion (2B). Stored in a 16-bit format, each parameter takes 2 bytes, so the weights alone take about 4 GB, and they must sit in GPU memory during inference. This simple rule (parameters × 2 bytes) tells which model fits on which GPU: a T4 has 16 GB, our laptop's RTX 3070 has 8 GB.</p>
+<p><strong>Number formats.</strong> fp16 and bf16 are two 16-bit formats for these numbers. bf16 keeps a wider range, which avoids overflows; fp16 is older and supported everywhere. Newer GPUs (such as the RTX 3070) run bf16, the older T4 only fp16. <strong>Quantization</strong> goes further and stores weights in 4 or 8 bits, to fit a larger model in less memory, at some cost in quality. Our image model runs 4-bit quantized.</p>
+
+<h3>2.2 How a language model produces its answer</h3>
+<div class="flow">
+  <div class="node"><b>Input</b>text, a page image, or audio</div>
+  <div class="arrow">→</div>
+  <div class="node"><b>Tokens</b>small pieces of words (about ¾ of an English word each)</div>
+  <div class="arrow">→</div>
+  <div class="node hot"><b>Model on the GPU</b>2B parameters ≈ 4 GB of weights in GPU memory</div>
+  <div class="arrow">→</div>
+  <div class="node"><b>Output</b>written one token at a time; each new token reads all the weights again</div>
+</div>
+<p>A <strong>large language model (LLM)</strong> is a neural network (a <em>transformer</em>) trained to predict the next token of a text. It cuts its input into <strong>tokens</strong>, reads them all at once (the <em>prefill</em> phase), then writes its answer token by token (the <em>decode</em> phase): it predicts one token, appends it, and starts again. Our quote page is 3,106 input tokens and 1,296 output tokens, so decoding means 1,296 passes through the model.</p>
+<p>For each new token, the GPU must read every weight from its memory. With one request at a time, the GPU spends most of its time moving data rather than computing: decoding is <strong>memory-bound</strong>. Speed is limited by memory bandwidth (448 GB/s on the RTX 3070 Laptop, 320 GB/s on the T4), not by raw computing power. The model also keeps, for each request in progress, a memory of the tokens already seen, the <strong>KV cache</strong>, which grows with the length of the request.</p>
+<div class="box why"><span class="label">Why it matters here</span><p>If decoding is memory-bound, a model twice as large needs about twice the time per token. This is the rule behind our projection to other model sizes (section 4.6).</p></div>
+
+<h3>2.3 Our three models are three kinds of AI</h3>
+<table>
+  <tr><th>Task</th><th>Model</th><th>Kind of model</th><th>How it works</th></tr>
+  <tr><td>Vision: quote page → JSON</td><td>Qwen3-VL-2B-Instruct<br><span class="small">2B parameters</span></td><td>Vision-language model (VLM): an LLM that can also read images</td><td>An image encoder turns the page into tokens; the language model then writes a JSON document with 92 fields.</td></tr>
+  <tr><td>Audio: speech → text</td><td>whisper-large-v3-turbo<br><span class="small">0.8B parameters</span></td><td>Speech recognition, encoder-decoder transformer (not a chat model)</td><td>The audio is cut into 30 s windows; an encoder reads each window, a decoder writes the text token by token.</td></tr>
+  <tr><td>Image: text → image</td><td>Qwen-Image 2.1 Turbo<br><span class="small">4-bit (GGUF)</span></td><td>Diffusion model (not an LLM)</td><td>Starts from random noise and removes it step by step (8 steps here), guided by the text, until a 768 × 768 image appears.</td></tr>
+</table>
+<p>All three are <strong>open models</strong>: anyone can download their weights and run them. This is what makes self-hosting possible; proprietary models such as Gemini can only be used through their API.</p>
+
+<h3>2.4 Serving a model: vLLM and batching</h3>
+<p>A model alone is a file; to use it over the network, an <strong>inference server</strong> loads it on the GPU and exposes an HTTP API. We use <strong>vLLM</strong>, a widely used open-source server, for vision and audio, and <strong>stable-diffusion.cpp</strong> for images. vLLM offers the same API format as OpenAI, so the same client code can talk to our server or to a commercial API.</p>
+<p>The key technique of vLLM is <strong>continuous batching</strong>: requests that arrive while others are in progress are processed together. Since the GPU reads its weights once per step for the whole batch, serving four requests costs little more than serving one. We measured it: four pages at once give <strong>2.8 times the throughput</strong> of one page alone, for only <strong>44 % more latency</strong> per page. Batching trades a little latency for much more throughput, until the GPU is saturated.</p>
+<div class="box why"><span class="label">Why it matters here</span><p>The throughput of a server depends on how many requests arrive together. Measuring one isolated request would underestimate what a busy server can do; measuring a full batch would overestimate what it can do while keeping latency acceptable. Hence the load tests of section 2.6.</p></div>
+
+<h3>2.5 How we judge quality</h3>
+<p>Comparing prices only makes sense if both options give the same quality. For each task we need an objective, automatic score, computed against a known correct answer (the <em>ground truth</em>):</p>
+<ul>
+  <li><strong>Transcription: word error rate (WER).</strong> WER = (words substituted + deleted + inserted) / words in the reference transcript. Our 66 s clip has 148 words; 5 errors give a WER of 3.38 %. Lower is better.</li>
+  <li><strong>Extraction: field accuracy.</strong> Our quote has 92 fields (name, address, plate, each line's price...). A field counts as right only if it exactly matches the ground truth. 89 right fields out of 92 give 96.7 %. Higher is better.</li>
+</ul>
+<p><strong>Why image generation has no cost comparison.</strong> We measured its speed only, for two reasons. First, <strong>a comparable API was hard to find</strong>: image APIs exist, but matching the same model with the same settings is not straightforward, and it took time we did not have. Second, and more fundamentally, <strong>there is no objective quality score for an image</strong>. Two different images can both answer the prompt well: there is no exact match and no WER. Metrics such as FID or CLIPScore exist, but they compare large sets of images or only check that an image matches its text; they cannot tell whether two single images are "as good". A fair comparison would need human judges. Without equal quality, a price comparison would mean nothing.</p>
+
+<h3>2.6 Load testing with k6</h3>
+<p><strong>k6</strong> is an open-source load-testing tool: a short JavaScript file describes the request to send, and k6 sends it many times and reports the latencies. There are two ways to generate load:</p>
+<ul>
+  <li><strong>Closed model:</strong> a fixed number of virtual users each send a request, wait for the answer, and send the next one. If the server slows down, users wait, so fewer requests are sent: the load drops by itself and the problem hides.</li>
+  <li><strong>Open model:</strong> requests arrive at a fixed rate (for example 2 per second), whatever the server does, as real independent users would. If the server is too slow, requests queue up and latency grows: the problem shows.</li>
+</ul>
+<p>We used the open model (the <code>constant-arrival-rate</code> executor of k6). The rate is raised step by step (0.5, 1, 1.5, 2, 2.5 and 3 requests per second for audio), each step lasting 60 s for audio and 120 s for vision, with three runs per step.</p>
+<p>The behavior near the limit follows queueing theory. Below the server's capacity, requests are served almost as fast as they arrive and latency stays flat. As the arrival rate approaches capacity, waiting time grows very fast; above it, the queue grows without end during the whole step. Our audio server can serve about 2.4 requests per second: at 2.5 per second, the result depends on small variations between runs, and at 3 per second every run fails.</p>
+
+<h3>2.7 Percentiles, p95 and SLO</h3>
+<p>Each step gives one latency per request: 120 values for an audio step. To summarize them, the usual choice in operations is not the mean but a <strong>percentile</strong>. The <strong>p95</strong> is the latency under which 95 % of the requests finish: only 1 request in 20 is slower. A <strong>service level objective (SLO)</strong> is the target we set on it, for example "p95 under 5 seconds".</p>
+<figure><img src="p95_vs_mean.png"><figcaption>Figure 1. Mean and p95 latency of every k6 audio run. Far from the limit they are almost equal; near it, they separate, and only the p95 shows that some users wait much longer.</figcaption></figure>
+<table>
+  <tr><th></th><th>For</th><th>Against</th></tr>
+  <tr><td>p95</td><td>Describes what the slower users experience, which is what they remember. It is the standard way to write an SLO. A single extreme value does not move it, unlike the maximum.</td><td>It says nothing about the worst 5 % (critical services use p99). It needs many samples: with 12 pages per vision step, the p95 is almost the maximum and is noisy. Percentiles cannot be averaged across runs or added across services.</td></tr>
+  <tr><td>Mean</td><td>Simple, stable with few samples, and directly linked to the total work done, so it is the right number to plan capacity.</td><td>It hides the tail: a queue can make 1 user in 20 wait far longer while the mean still looks fine (figure 1: a mean of 4.8 s under the 5 s target, a p95 of 7.8 s above it).</td></tr>
+</table>
+<p>Because percentiles cannot be averaged, we do not average the p95 of three runs: <strong>every run must meet the SLO on its own</strong>. The highest rate at which all three runs do, with no failed request, is the <strong>sustained throughput</strong> R used in the cost model. The SLOs are our choice: p95 under 5 s for a 66 s clip, under 30 s for a quote page. A looser SLO would raise R and lower the cost.</p>
+</section>
+
+<!-- ============================ 3 ============================ -->
+<section style="margin-top:18pt">
+<h2>3. Method</h2>
+<h3>3.1 The setup</h3>
+<div class="flow">
+  <div class="node"><b>Clients</b>Python runners, k6 load tests, API runner (Groq, Gemini)</div>
+  <div class="arrow">→</div>
+  <div class="node hot"><b>Model servers</b>vLLM (vision, audio), sd-server (image); one model at a time on the GPU</div>
+  <div class="arrow">→</div>
+  <div class="node"><b>One JSON record per run</b>latency, throughput, GPU power, quality</div>
+  <div class="arrow">→</div>
+  <div class="node"><b>Cost model</b>records + public prices → cost per 1000 requests</div>
+</div>
+<p>The model servers run in containers, first with <strong>Docker Compose</strong>, then on <strong>Kubernetes (k3s)</strong> with a Helm chart, which <strong>Argo CD</strong> can keep in sync with the Git repository (GitOps). The results come from Docker Compose unless stated; the two environments are labeled and never mixed. The AWS side (a GPU node running k3s, an S3 bucket, IAM roles, budget alerts) is described in <strong>Terraform</strong>, validated and tested in CI (GitHub Actions), but never applied.</p>
+<p>Every run writes one JSON record with its conditions, latencies, throughput, GPU samples from <code>nvidia-smi</code> (utilization, power, energy, memory), vLLM scheduler metrics and quality when a reference exists. Failed runs are kept. A warm-up run follows every start and is excluded; every condition has at least three runs. All the figures of this report are rebuilt from these records by code.</p>
+
+<h3>3.2 Inputs</h3>
+<p>Only shareable inputs were used, so that no personal data was ever sent to an API: a <strong>fictitious car repair quote</strong> generated by code (identical bytes every time) with its 92-field ground truth, and a <strong>66 s LibriSpeech clip</strong> (public audiobook recordings, CC BY 4.0, 148 words) with its reference transcript.</p>
+
+<h3>3.3 Free GPUs as proxies for cloud GPUs</h3>
+<table>
+  <tr><th>We measured on</th><th>Architecture</th><th>Stands in for</th><th>Limit of the proxy</th></tr>
+  <tr><td>RTX 3070 Laptop, 8 GB (our laptop, WSL2)</td><td>Ampere</td><td>A10G of <code>g5.xlarge</code> (same architecture)</td><td>8 GB of memory instead of 24 GB; laptop power and cooling</td></tr>
+  <tr><td>Tesla T4, 16 GB (Kaggle, free)</td><td>Turing</td><td>T4 of <code>g4dn.xlarge</code> (the same GPU)</td><td>different CPU, disk and network</td></tr>
+</table>
+<p>The sustained throughput is measured on the 3070. A <code>g4dn.xlarge</code> gets it multiplied by the T4/3070 throughput ratio we measured on the same inputs, under load. A <code>g5.xlarge</code> gets it unchanged: the A10G is at least as fast as the laptop GPU (same architecture, more bandwidth and power), a conservative assumption that we could not measure.</p>
+
+<h3>3.4 The cost model</h3>
+<div class="formula">cost per request = H / (R × u) + v</div>
+<table>
+  <tr><th>Term</th><th>Meaning</th><th>Where it comes from</th></tr>
+  <tr><td>H</td><td>hourly cost of the machine, paid 24/7</td><td>AWS price + 100 GB disk + small S3 bucket; laptop: 1,400 EUR over 3 years + 40 W idle power</td></tr>
+  <tr><td>R</td><td>requests per hour sustained under the SLO</td><td>k6 on the 3070 (section 2.7), scaled for the T4</td></tr>
+  <tr><td>u</td><td>utilization: share of the paid hours spent serving at rate R</td><td>a scenario: 100 %, 50 %, 10 %</td></tr>
+  <tr><td>v</td><td>cost that grows with each request</td><td>electricity on the laptop (GPU energy × 1.5 for the rest of the machine); network egress in the cloud</td></tr>
+</table>
+<p><strong>Two meanings of "utilization".</strong> In this report, <em>u</em> is a business quantity: the fraction of the hours we pay for during which the server actually has work. It is not the "GPU utilization" reported by <code>nvidia-smi</code>, which measures how busy the chip is at a given instant (80-99 % in our load tests).</p>
+<p>An API has no H: its price per request is the whole cost. Self-hosting is cheaper when H / (R × u) + v is below the API price P, that is above the <strong>break-even utilization</strong> u* = H / (R × (P − v)). The corresponding monthly volume is u* × R × 730 h = <strong>H × 730 / (P − v)</strong>. The throughput R cancels out: a faster GPU does not pay off at a lower volume, it only raises the maximum volume one machine can serve.</p>
+<p>API prices come from the providers' public pages (Gemini is priced with the tokens it actually billed for our page). AWS prices are the on-demand and spot prices of the Paris region in November 2026, converted at 1 EUR = 1.1165 USD. <strong>Spot</strong> instances are spare AWS capacity sold about three times cheaper, which AWS can take back with two minutes' notice; the model adds the time lost restarting after an interruption (about 1-2 minutes), which turns out negligible. Appendix A works through one example.</p>
+</section>
+
+<!-- ============================ 4 ============================ -->
+<section style="margin-top:18pt">
+<h2>4. Results</h2>
+<h3>4.1 Sustained throughput under load</h3>
+<figure><img src="load_slo.png"><figcaption>Figure 2. p95 latency against the arrival rate, three runs per step. Past the sustained rate, queues build up and the p95 explodes.</figcaption></figure>
+<p>On the 3070, <strong>audio holds its SLO up to 2.0 requests per second</strong> (7,200 transcriptions per hour, about 130 hours of audio per GPU hour) with a p95 of about 1.2 s. At 2.5 requests per second two runs out of three miss it, and at 3 the p95 reaches 13 to 16 s. <strong>Vision holds its 30 s SLO up to 0.1 page per second</strong> (360 pages per hour), with a p95 of 24.8 s.</p>
+
+<h3>4.2 Cost per 1000 requests</h3>
+<figure><img src="cost_vs_utilization.png"><figcaption>Figure 3. Cost per 1000 requests against utilization (log scales). Self-hosted costs fall as 1/u; API prices are flat. Where a curve crosses an API line, self-hosting becomes cheaper.</figcaption></figure>
+<table>
+  <tr><th>Audio, 66 s clip</th><th class="num">EUR/h</th><th class="num">Requests/h</th><th class="num">EUR/1000 at 100 %</th><th class="num">at 10 %</th><th class="num">Beats Groq above</th></tr>
+  <tr><td>RTX 3070 Laptop, owned</td><td class="num">0.061</td><td class="num">7,200</td><td class="num">0.012</td><td class="num">0.088</td><td class="num">1 %</td></tr>
+  <tr><td>g4dn.xlarge (T4), spot</td><td class="num">0.175</td><td class="num">4,466</td><td class="num">0.039</td><td class="num">0.39</td><td class="num">6 %</td></tr>
+  <tr><td>g5.xlarge (A10G), spot</td><td class="num">0.355</td><td class="num">7,200</td><td class="num">0.049</td><td class="num">0.49</td><td class="num">7 %</td></tr>
+  <tr class="hl"><td>g4dn.xlarge (T4), on-demand</td><td class="num">0.562</td><td class="num">4,466</td><td class="num">0.126</td><td class="num">1.26</td><td class="num">19 %</td></tr>
+  <tr><td>g5.xlarge (A10G), on-demand</td><td class="num">1.16</td><td class="num">7,200</td><td class="num">0.161</td><td class="num">1.60</td><td class="num">24 %</td></tr>
+  <tr class="api"><td>Groq, same model</td><td></td><td></td><td class="num">0.66</td><td class="num">0.66</td><td></td></tr>
+  <tr class="api"><td>OpenAI gpt-4o-mini-transcribe / Whisper</td><td></td><td></td><td class="num">2.97 / 5.95</td><td class="num">2.97 / 5.95</td><td></td></tr>
+</table>
+<table>
+  <tr><th>Vision, one quote page</th><th class="num">EUR/h</th><th class="num">Pages/h</th><th class="num">EUR/1000 at 100 %</th><th class="num">at 10 %</th><th class="num">Beats Gemini above</th></tr>
+  <tr><td>RTX 3070 Laptop, owned</td><td class="num">0.061</td><td class="num">360</td><td class="num">0.24</td><td class="num">1.76</td><td class="num">6 %</td></tr>
+  <tr><td>g5.xlarge (A10G), spot</td><td class="num">0.355</td><td class="num">360</td><td class="num">0.99</td><td class="num">9.85</td><td class="num">36 %</td></tr>
+  <tr><td>g4dn.xlarge (T4), spot *</td><td class="num">0.175</td><td class="num">119</td><td class="num">1.47</td><td class="num">14.7</td><td class="num">54 %</td></tr>
+  <tr><td>g5.xlarge (A10G), on-demand</td><td class="num">1.16</td><td class="num">360</td><td class="num">3.21</td><td class="num">32</td><td class="num">never</td></tr>
+  <tr><td>g4dn.xlarge (T4), on-demand *</td><td class="num">0.562</td><td class="num">119</td><td class="num">4.71</td><td class="num">47</td><td class="num">never</td></tr>
+  <tr class="api"><td>Gemini 3.1 Flash-Lite / batch</td><td></td><td></td><td class="num">2.71 / 1.35</td><td class="num">2.71 / 1.35</td><td></td></tr>
+</table>
+<p class="small">* The T4 cannot meet the 30 s SLO: one page alone takes 37.6 s. Its vision cost is valid only for batch work without a latency target.</p>
+<p><strong>Transcription: self-hosting wins.</strong> Against Groq, which serves the same model for 0.66 EUR per 1000 clips, a <code>g4dn.xlarge</code> on-demand pays off above 19 % utilization (about 620,000 clips a month) and a spot instance above 6 %. Against OpenAI, every option wins almost immediately. The laptop wins from 1 %, but it is a single machine with no redundancy.</p>
+<p><strong>Extraction: the API wins.</strong> No on-demand instance beats Gemini Flash-Lite, even when always busy. Spot instances win only above 36 % (g5) or 54 % (g4dn) utilization, and the batch tier of Gemini (half price, answers within hours) moves the line further. <strong>Spot changes the answer</strong> in both cases: the same <code>g4dn.xlarge</code> costs 0.18 USD/h on spot against 0.615 USD/h on-demand in Paris.</p>
+
+<h3>4.3 Utilization matters more than the GPU</h3>
+<p>Since a server costs the same busy or idle, the cost per request is divided by u: for a <code>g4dn.xlarge</code> on-demand transcribing audio, it is 0.13 EUR per 1000 clips at 100 % utilization, 0.25 at 50 % and 1.26 at 10 %. And because the break-even volume H × 730 / (P − v) does not contain R, <strong>a faster GPU does not pay off sooner</strong>; it only serves more before it is full. A slow GPU can even be the expensive one: for vision, the T4 instance is half the price of the A10G instance but serves a third of the pages, so each page costs about 1.5 times more.</p>
+
+<h3>4.4 The T4 falls behind under load</h3>
+<table style="width:60%">
+  <tr><th>T4 / 3070 throughput</th><th class="num">1 request</th><th class="num">at saturation</th></tr>
+  <tr><td>Audio</td><td class="num">0.77</td><td class="num">0.62 (8 requests)</td></tr>
+  <tr><td>Vision</td><td class="num">0.47</td><td class="num">0.33 (4 pages)</td></tr>
+</table>
+<p>The gap widens as the batch grows. On this older GPU, vLLM 0.29 can only use a slower attention implementation that does not use the T4's tensor cores, and batching hides less of it. The cost model uses the ratios at saturation, the regime of a busy server; a single-request ratio would flatter the T4.</p>
+
+<h3>4.5 Quality</h3>
+<table>
+  <tr><th></th><th>Self-hosted</th><th>API</th></tr>
+  <tr><td>Transcription, WER on 148 words</td><td>3.38 % (5 errors), identical on all 58 runs</td><td>2.70 % (Groq, 4 errors)</td></tr>
+  <tr><td>Extraction, fields right out of 92</td><td>96.7 % (Qwen3-VL-2B)</td><td>100 % (Gemini Flash-Lite)</td></tr>
+  <tr><td>Latency of one page</td><td>17.5 s (RTX 3070)</td><td>about 4.3 s (Gemini)</td></tr>
+</table>
+<p>For audio, the only difference with Groq is one word repeated where two 30 s windows meet: it comes from how our server cuts long audio, not from the model. For vision, the 2B model misreads a city, drops a zero in a company number and picks a wrong value in a list; Gemini, a much larger proprietary model, gets every field right. Note that the vision comparison is therefore not "same model, different serving" as for audio, but "small open model against large hosted model" at a similar price; this is why section 4.6 looks at larger models. Finally, fp16 on the T4 gave word-for-word the same transcripts and the same fields as bf16 on the 3070: the missing bf16 support costs nothing in quality here.</p>
+
+<h3>4.6 A projection to other model sizes</h3>
+<figure><img src="main.png"><figcaption>Figure 4. Projected cost per 1000 requests against model size, anchored on the measured models. A projection, not a measurement.</figcaption></figure>
+<p>We measured one model per task. Using the memory-bound rule of section 2.2, a model twice as large needs about twice the GPU time per request, so the self-hosted cost grows in proportion to the size while the API price stays flat. Anchored on the measured models (cheapest cloud GPU, spot, kept busy), the lines cross at about <strong>5.5B parameters for extraction</strong> against Gemini Flash-Lite and <strong>14B for transcription</strong> against Groq. At 25 % utilization, these sizes are divided by four. A finer version that adds the monthly volume and the latency target shows that <strong>below about 100,000 pages a month, a 24/7 cloud instance cannot beat the API whatever the model size</strong>, and that a 30 s latency target limits one A10G to models of about 2.4B at the measured load. The projection ignores what usually justifies a larger model (better accuracy) and quantization, which would let larger models fit on the same GPUs.</p>
+
+<h3>4.7 Image generation and cold start</h3>
+<p>Image generation on the 3070 takes about 14 s per 768 × 768 image in 8 steps (about 250 images per hour, 0.3 Wh per image). A vLLM model needs one to two minutes from container start to its first answer (loading weights, preparing GPU kernels): negligible for an always-on server or a spot restart, but it rules out starting a model on demand for each request.</p>
+</section>
+
+<!-- ============================ 5 ============================ -->
+<section style="margin-top:18pt">
+<h2>5. Security and data privacy</h2>
+<p>Cost is not the only reason to host a model yourself; the other is the data. This section is a qualitative comparison: we did not run security tests.</p>
+<h3>5.1 Where the data goes</h3>
+<p>With an API, <strong>every request leaves our network</strong>: each quote page goes to Google, each audio clip to Groq. We then depend on the provider's terms: how long it keeps the data, where it stores it, and whether it may use it to improve its models. Free tiers, which we used, usually give fewer guarantees than paid plans; Google's terms for the unpaid Gemini API tier, for instance, allow submitted content to be used to improve its products. This matters because a real repair quote contains a name, an address and a licence plate, all <strong>personal data under the GDPR</strong>; a recorded call can contain more.</p>
+<p>With self-hosting, the request stays on the laptop or inside the AWS region we choose; our Terraform uses Paris (eu-west-3), so the data stays in the EU. In the project itself, only the fictitious quote and the public clip were ever sent to an API.</p>
+<p>The price of this control is the <strong>shared-responsibility model</strong> of the cloud, moved one level up. With an API (a SaaS-like service), the provider secures and patches the whole stack. With a rented VM (IaaS), AWS secures the hardware and the hypervisor, and everything above (operating system, drivers, model server, network rules, keys) is our job.</p>
+
+<h3>5.2 What our AWS code does</h3>
+<table>
+  <tr><th>Risk</th><th>What the Terraform code does</th><th>File</th></tr>
+  <tr><td>Someone reaches the server from the internet</td><td>The security group has no inbound rule; the node is reached with AWS SSM Session Manager, without SSH and without a load balancer</td><td><code>network.tf</code>, <code>iam.tf</code></td></tr>
+  <tr><td>The instance's credentials are stolen</td><td>Its role can only list, read and write the results bucket; it cannot delete anything (least privilege)</td><td><code>iam.tf</code></td></tr>
+  <tr><td>The results leak or are lost</td><td>The S3 bucket blocks all public access, is encrypted (AES-256) and versioned</td><td><code>s3.tf</code></td></tr>
+  <tr><td>Someone reads the disk</td><td>The root volume is encrypted</td><td><code>compute.tf</code></td></tr>
+  <tr><td>A container steals the instance credentials</td><td>Only IMDSv2: the metadata service requires a session token</td><td><code>compute.tf</code></td></tr>
+  <tr><td>The bill explodes</td><td>AWS Budgets alerts at 50 % and 100 % of a monthly limit (alerts only, the instance is not stopped)</td><td><code>budgets.tf</code></td></tr>
+</table>
+<p>The Groq and Gemini API keys are read from a file kept out of Git and never printed. The GitHub Actions used in CI are pinned by commit and updated by Dependabot. Since the code was never applied, these rules are checked in the code and in CI, not on a running instance.</p>
+
+<h3>5.3 What is still weak</h3>
+<ul>
+  <li>The vLLM servers start <strong>without an API key</strong>, and Docker Compose publishes their ports on every network interface. Behind a home router this is acceptable; on a server with a public address, anyone could use the GPU.</li>
+  <li>On k3s, the services are of type LoadBalancer, which also opens a port on the host. On AWS this stays closed only because the security group has no inbound rule: a single added rule would expose the models.</li>
+  <li>There is <strong>no TLS</strong> between the clients and the model servers.</li>
+  <li>Patching vLLM, the CUDA drivers and the container images is our job.</li>
+</ul>
+<p>For production we would at least add an API key on vLLM, put the servers behind a reverse proxy with TLS, and publish ports on 127.0.0.1 only. None of this, nor the time spent on updates, is in the costs of section 4: the security argument goes in the same direction as the privacy one. Self-hosting is the only option when data must not leave the company, but its real cost is somewhat higher than computed.</p>
+</section>
+
+<!-- ============================ 6 & 7 ============================ -->
+<section style="margin-top:18pt">
+<h2>6. What we recommend</h2>
+<table>
+  <tr><th></th><th>Audio (transcription)</th><th>Vision (extraction)</th></tr>
+  <tr class="hl"><td>Our choice</td><td>self-host, T4 spot</td><td>Gemini API</td></tr>
+  <tr><td>Break-even, on-demand</td><td>19 % utilization</td><td>never</td></tr>
+  <tr><td>Break-even, spot</td><td>6 %</td><td>36 % (g5)</td></tr>
+  <tr><td>Quality gap</td><td>1 word in 148</td><td>3 fields in 92</td></tr>
+</table>
+<ul>
+  <li><strong>Self-host when the volume is steady and the model is a commodity.</strong> Transcription fits: the same open model is sold as an API, quality is identical, and a spot T4 pays off from a few percent of utilization.</li>
+  <li><strong>Use an API when quality or latency matter more than the unit price.</strong> For extraction, our small model is both less accurate and slower than a cheap hosted one; a larger model would need a larger, more expensive GPU.</li>
+  <li><strong>Use spot for anything that tolerates a restart.</strong> It divides the hourly price by about three, and a restart costs one to two minutes.</li>
+  <li><strong>Measure under load, at a latency target.</strong> The speed of one isolated request, or of a full batch, would overstate what a server can sell; the T4 vision case shows that a cheap GPU may not meet the target at all.</li>
+  <li><strong>Keep data in-house only with self-hosting</strong>, and budget for the security work that comes with it.</li>
+</ul>
+
+<h2 style="margin-top:18pt">7. Limitations</h2>
+<ul>
+  <li><strong>Proxies, not instances.</strong> No AWS instance was measured. The T4 reproduces the GPU of a <code>g4dn.xlarge</code> but not its CPU, disk or network; the 3070 Laptop reproduces the architecture of an A10G, not its memory or power. The A10G throughput is assumed.</li>
+  <li><strong>One input per task:</strong> one clean read-speech clip and one generated page. Noisy or conversational audio would give a higher WER, a real scanned document a lower accuracy.</li>
+  <li><strong>Small samples:</strong> three runs per condition, and the laptop loses throughput as it heats up. With 12 to 13 pages per vision step, the vision p95 is close to the maximum.</li>
+  <li><strong>Version-dependent T4 results:</strong> vLLM 0.29 uses slow attention kernels on the T4.</li>
+  <li><strong>Assumed parts of the cost:</strong> laptop price, lifetime and power, electricity tariff, spot interruption rate for g5. Not counted: labor and on-call, redundancy (which make self-hosting more expensive), the free 100 GB of monthly AWS egress and savings plans (which make the cloud cheaper).</li>
+  <li><strong>Prices move:</strong> spot prices change constantly; ours are one snapshot (November 2026).</li>
+</ul>
+
+<h2 style="margin-top:18pt">Conclusion</h2>
+<p>We wanted to know from what volume hosting an AI model ourselves is cheaper than paying an API, and what it changes for the data. For transcription the answer is clear: a <code>g4dn.xlarge</code> on spot beats Groq from about 6 % utilization, with the same model and almost the same quality. For document extraction with a 2B model, the API stays cheaper, more accurate and faster, unless the GPU is already owned or kept busy on spot. In both cases, utilization matters more than the choice of GPU, and the cheaper GPU is not always the cheaper option per request.</p>
+<p>On the security side, self-hosting is the only way to keep the documents on our machine or in our AWS region, but the work then moves to us. Our Terraform code covers the AWS part; the model servers would still need an API key and TLS before real use. With more time, we would measure on real AWS instances, use real scanned documents and noisy audio, and test larger or quantized models.</p>
+</section>
+
+<!-- ============================ APPENDICES ============================ -->
+<section class="chapter">
+<h2>A. The cost model, worked example</h2>
+<p>Every number below is recomputed by <code>python -m src.cost.report</code> from the records and from <code>conf/prices.yaml</code> (public prices, with source and date) and <code>conf/cost_scenarios.yaml</code> (every assumption).</p>
+<p><strong>Hourly cost H.</strong> The laptop is already bought: its price is spread over its useful life, plus the electricity it draws while idle.</p>
+<div class="formula">H(laptop) = 1,400 EUR / (3 years × 8,760 h) + 0.040 kW × 0.194 EUR/kWh<br>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;= 0.0533 + 0.0078 = 0.0610 EUR/h &nbsp;(44.55 EUR per month)</div>
+<p>A cloud instance costs its hourly price plus its storage (100 GB gp3 disk and 1 GB of S3, 9.30 USD per month), converted to euros:</p>
+<div class="formula">H(g4dn spot) = (0.1827 + 9.304 / 730) / 1.1165 = 0.1751 EUR/h<br>H(g4dn on-demand) = (0.615 + 0.0127) / 1.1165 = 0.5622 EUR/h</div>
+<p><strong>Throughput R.</strong> Audio on the 3070 sustains 2.0 requests/s = 7,200 per hour. The T4 reaches 0.62 of the 3070 at saturation, so a <code>g4dn.xlarge</code> gets 7,200 × 0.62 = 4,466 transcriptions per hour (vision: 360 × 0.33 = 119 pages per hour).</p>
+<p><strong>Per-request cost v.</strong> On the laptop, the GPU energy per request measured under load × 1.5 for the rest of the machine × the electricity price: 0.0032 EUR per 1000 transcriptions, 0.066 per 1000 pages. In the cloud, the answer leaving AWS (2 KB of text at 0.09 USD/GB): 0.0002 EUR per 1000.</p>
+<p><strong>Putting it together</strong>, for a <code>g4dn.xlarge</code> on-demand transcribing audio at full load:</p>
+<div class="formula">cost = 0.5622 / (4,466 × 1.0) + 0.0000002 = 0.000126 EUR = 0.126 EUR per 1000</div>
+<p><strong>API price.</strong> Groq bills 0.04 USD per hour of audio: 66.42 s / 3,600 × 0.04 = 0.000738 USD, that is 0.661 EUR per 1000 clips. Gemini Flash-Lite bills tokens: (3,235 input × 0.25 + 1,475 output × 1.50) / 10<sup>6</sup> = 0.00302 USD, that is 2.71 EUR per 1000 pages.</p>
+<p><strong>Break-even.</strong></p>
+<div class="formula">u* = H / (R × (P − v)) = 0.5622 / (4,466 × 0.000661) = 19 %<br>volume = H × 730 / (P − v) = 0.5622 × 730 / 0.000661 ≈ 621,000 transcriptions per month</div>
+<p><strong>Sensitivity.</strong> The laptop's lifetime is the most debatable assumption. Over 2 years instead of 3, every laptop cost is about 30 % higher (break-even against Gemini: 9.2 % instead of 6.4 %); over 4 years, about 20 % lower. No conclusion changes: the laptop stays by far the cheapest option, within its limits (one GPU, no redundancy, 360 pages per hour).</p>
+
+<h2 style="margin-top:18pt">B. Glossary</h2>
+<table class="gloss">
+  <tr><td>API (model as a service)</td><td>A model run by a provider and used over HTTP, paid per request.</td></tr>
+  <tr><td>Batching</td><td>Processing several requests together on the GPU so that one read of the weights serves all of them.</td></tr>
+  <tr><td>bf16, fp16</td><td>Two 16-bit number formats for weights; bf16 has a wider range, fp16 is supported on older GPUs.</td></tr>
+  <tr><td>Break-even</td><td>The utilization (or monthly volume) above which self-hosting is cheaper than the API.</td></tr>
+  <tr><td>Diffusion model</td><td>An image generator that starts from noise and removes it step by step.</td></tr>
+  <tr><td>Inference</td><td>Running a trained model on a new input.</td></tr>
+  <tr><td>k6</td><td>Open-source load-testing tool; we use its constant-arrival-rate (open) mode.</td></tr>
+  <tr><td>KV cache</td><td>GPU memory where the model keeps the tokens already processed for each request.</td></tr>
+  <tr><td>LLM, VLM</td><td>Large language model: predicts the next token. Vision-language model: an LLM that also reads images.</td></tr>
+  <tr><td>Memory-bound</td><td>Limited by memory bandwidth rather than by computing power.</td></tr>
+  <tr><td>On-demand, spot</td><td>Cloud instances paid by the hour; spot is spare capacity, about 3× cheaper, that the provider can reclaim.</td></tr>
+  <tr><td>p95</td><td>The latency under which 95 % of requests finish.</td></tr>
+  <tr><td>Parameters (weights)</td><td>The numbers learned during training; a model's size is counted in them.</td></tr>
+  <tr><td>Quantization</td><td>Storing weights in fewer bits (4 or 8) to save memory.</td></tr>
+  <tr><td>SLO</td><td>Service level objective: the latency target we commit to, here on the p95.</td></tr>
+  <tr><td>Sustained throughput (R)</td><td>The highest request rate at which every run keeps its p95 under the SLO.</td></tr>
+  <tr><td>Token</td><td>The unit a language model reads and writes, about ¾ of an English word.</td></tr>
+  <tr><td>Utilization (u)</td><td>Share of the paid hours during which the server is busy serving.</td></tr>
+  <tr><td>vLLM</td><td>Open-source inference server with continuous batching and an OpenAI-compatible API.</td></tr>
+  <tr><td>WER</td><td>Word error rate: (substitutions + deletions + insertions) / reference words.</td></tr>
+</table>
+<h2 style="margin-top:18pt">References</h2>
+<p><strong>Prices</strong> (each stored with its date in <code>conf/prices.yaml</code>)</p>
+<ul class="small" style="color:var(--text)">
+  <li>AWS EC2 on-demand prices, Paris region: b0.p.awsstatic.com/pricing/2.0/meteredUnitMaps/ec2/USD/current/ec2-ondemand-without-sec-sel/EU (Paris)/Linux/index.json</li>
+  <li>AWS EC2 spot prices: website.spot.ec2.aws.a2z.com/spot.json, and the Spot Instance Advisor for interruption rates</li>
+  <li>Groq speech-to-text: console.groq.com/docs/speech-to-text</li>
+  <li>Gemini API pricing: aistudio.google.com/docs/pricing</li>
+  <li>OpenAI API pricing: developers.openai.com/api/docs/pricing</li>
+  <li>French regulated electricity tariff (CRE): cre.fr</li>
+</ul>
+<p><strong>Models, data and tools</strong></p>
+<ul class="small" style="color:var(--text)">
+  <li>A. Radford et al., <em>Robust Speech Recognition via Large-Scale Weak Supervision</em> (Whisper), 2022, arXiv:2212.04356. Model: huggingface.co/openai/whisper-large-v3-turbo</li>
+  <li>Qwen team, Qwen3-VL-2B-Instruct: huggingface.co/Qwen/Qwen3-VL-2B-Instruct</li>
+  <li>V. Panayotov et al., <em>LibriSpeech: an ASR corpus based on public domain audio books</em>, ICASSP 2015</li>
+  <li>W. Kwon et al., <em>Efficient Memory Management for Large Language Model Serving with PagedAttention</em> (vLLM), SOSP 2023. Software: github.com/vllm-project/vllm (version 0.29.0)</li>
+  <li>stable-diffusion.cpp: github.com/leejet/stable-diffusion.cpp</li>
+  <li>Grafana k6, load testing, open and closed models: grafana.com/docs/k6/</li>
+  <li>B. Beyer et al., <em>Site Reliability Engineering</em>, O'Reilly 2016, chapter 4 "Service Level Objectives" (percentiles and SLOs)</li>
+</ul>
+</section>
+
+</body>
+</html>
