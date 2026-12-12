@@ -354,8 +354,8 @@ section(7, "How we measured", "01", "How we measured", ["Serving the models", "L
   label(s, "Percentiles cannot be averaged across runs, so every run must pass on its own.", M, 5.35, 6.4, 0.6, { size: 13, color: C.text2, italic: true, valign: "top" });
   s.addChart([
     { type: pres.charts.BAR, data: [
-      { name: "mean", labels: ["run 1", "run 2", "run 3"], values: [3.37, 4.84, 1.62] },
-      { name: "p95", labels: ["run 1", "run 2", "run 3"], values: [5.11, 7.80, 1.75] },
+      { name: "mean", labels: ["run 1", "run 2", "run 3"], values: [1.62, 3.37, 4.84] },
+      { name: "p95", labels: ["run 1", "run 2", "run 3"], values: [1.75, 5.11, 7.80] },
     ], options: { barDir: "col", barGapWidthPct: 60, chartColors: [HEX.light, HEX.orange] } },
     { type: pres.charts.LINE, data: [{ name: "target: p95 < 5 s", labels: ["run 1", "run 2", "run 3"], values: [5, 5, 5] }],
       options: { chartColors: [HEX.dark], lineSize: 2, lineDash: "dash", lineDataSymbol: "none", showValue: false } },
@@ -368,9 +368,9 @@ section(7, "How we measured", "01", "How we measured", ["Serving the models", "L
 {
   const s = content(11, "How we measured", "METHOD · UNDER LOAD", T("Throughput at a ", "latency target"));
   s.addText([{ text: "2.0/s", options: { fontSize: 54, bold: true, color: C.accent1 } }], { x: M, y: 1.9, w: 2.9, h: 0.95, margin: 0, isTextBox: true, objectName: "Stat audio" });
-  label(s, "AUDIO CLIPS · p95 ≈ 1.2 s · SLO 5 s", M, 2.85, 2.9, 0.35, { size: 11, bold: true, color: C.text2, cs: 1 });
+  label(s, "AUDIO CLIPS · p95 ≤ 1.5 s · SLO 5 s", M, 2.85, 2.9, 0.35, { size: 11, bold: true, color: C.text2, cs: 1 });
   s.addText([{ text: "0.1/s", options: { fontSize: 54, bold: true, color: C.accent1 } }], { x: M + 3.1, y: 1.9, w: 2.9, h: 0.95, margin: 0, isTextBox: true, objectName: "Stat vision" });
-  label(s, "QUOTE PAGES · p95 24.8 s · SLO 30 s", M + 3.1, 2.85, 2.9, 0.35, { size: 11, bold: true, color: C.text2, cs: 1 });
+  label(s, "QUOTE PAGES · p95 ≤ 26.2 s · SLO 30 s", M + 3.1, 2.85, 2.9, 0.35, { size: 11, bold: true, color: C.text2, cs: 1 });
   bullets(s, [
     ["SLO ", "(service level objective): the latency target we promise, here on the p95."],
     ["Kept rate: ", "the highest step where all 3 runs keep p95 under the SLO, with no error."],
@@ -503,15 +503,21 @@ const PJY = (v) => 5.07 - (v / 4) * (5.07 - 2.55);
   ], M, 3.45, 5.8, 3.0, { size: 15, space: 8 });
   const sizes = [0, 1, 2, 3, 4, 5, 6, 7, 8];
   const L = sizes.map((x) => x + "B");
-  s.addChart(pres.charts.LINE, [
-    { name: "self-hosted (g5 spot, busy)", labels: L, values: sizes.map((x) => +(0.4928 * x).toFixed(2)) },
-    { name: "Gemini 2.71", labels: L, values: sizes.map(() => 2.71) },
-    { name: "Gemini batch 1.35", labels: L, values: sizes.map(() => 1.35) },
-  ], { x: 6.7, y: 1.95, w: 6.0, h: 4.5, ...axisFont, chartColors: [HEX.orange, HEX.dark, HEX.muted], lineSize: 2.5, lineDataSymbol: "none",
+  const lineOpts = (colors) => ({ chartColors: colors, lineSize: 2.5, lineDataSymbol: "none", showValue: false });
+  s.addChart([
+    { type: pres.charts.LINE, data: [
+      { name: "self-hosted (g5 spot, busy)", labels: L, values: sizes.map((x) => +(0.4928 * x).toFixed(2)) },
+      { name: "Gemini 2.71", labels: L, values: sizes.map(() => 2.71) },
+      { name: "Gemini batch 1.35", labels: L, values: sizes.map(() => 1.35) },
+    ], options: lineOpts([HEX.orange, HEX.dark, HEX.muted]) },
+    { type: pres.charts.LINE, data: [
+      { name: "measured (2B, 0.99)", labels: L, values: sizes.map((x) => (x === 2 ? 0.99 : null)) },
+    ], options: { chartColors: [HEX.dark], lineSize: 0, lineDataSymbol: "circle", lineDataSymbolSize: 10, showValue: false } },
+  ], { x: 6.7, y: 1.95, w: 6.0, h: 4.5, ...axisFont,
     valAxisMinVal: 0, valAxisMaxVal: 4, valAxisMajorUnit: 1, showLegend: true, legendPos: "b",
     showCatAxisTitle: true, catAxisTitle: "model size (billions of parameters)", catAxisTitleColor: HEX.muted, catAxisTitleFontSize: 11,
     showTitle: true, title: "Vision · EUR per 1000 pages · projection, not a measurement", titleFontSize: 12, titleColor: HEX.muted, objectName: "Projection chart" });
-  label(s, "● measured: 2B", PJX(2) - 0.05, PJY(0.99) - 0.02, 1.6, 0.3, { size: 12, bold: true, color: C.text1, name: "Measured point" });
+  label(s, "measured: 2B", PJX(2) + 0.12, PJY(0.99) + 0.02, 1.6, 0.3, { size: 12, bold: true, color: C.text1, name: "Measured point" });
   label(s, "≈ 5.5B", PJX(5.5) - 0.35, PJY(2.71) - 0.45, 1.0, 0.3, { size: 13, bold: true, color: C.accent1, name: "Crossing label" });
 }
 
@@ -523,7 +529,7 @@ section(19, "Security and privacy", "03", "Security & privacy", ["Where the data
   const s = content(20, "Security and privacy", "SECURITY · PRIVACY", T("Where the ", "data goes"));
   bullets(s, [
     ["With an API, ", "every page and every clip leaves our network."],
-    ["Their terms decide ", "retention, location and training on our data. Free tiers often allow it."],
+    ["Their terms decide ", "retention, location and training on our data. Gemini's free tier, which we used, allows it."],
     ["A real quote ", "holds a name, an address and a licence plate: personal data (GDPR)."],
     ["Self-hosted, ", "nothing leaves the machine or the AWS region (Paris in our Terraform)."],
     ["In the project ", "we only sent a fictitious quote and a public clip."],
@@ -551,10 +557,10 @@ section(19, "Security and privacy", "03", "Security & privacy", ["Where the data
   label(s, "WHAT OUR TERRAFORM DOES (checked in CI, never applied)", M, 2.45, 7, 0.3, { size: 11, bold: true, color: C.text2, cs: 1.2 });
   table(s, ["RISK", "WHAT THE CODE DOES"], [
     ["Someone reaches the server", "no inbound rule; access through SSM Session Manager, no SSH"],
-    ["The instance role is stolen", "it can only list, read and write the results bucket"],
+    ["The instance role is stolen", "its only S3 rights: list, read and write the results bucket"],
     ["Results leak or get lost", "S3: public access blocked, encrypted, versioned"],
     ["Someone reads the disk", "encrypted root volume"],
-    ["A pod steals the credentials", "IMDSv2 only: the metadata service needs a token"],
+    ["A forged request (SSRF) reads the credentials", "IMDSv2: a session token is required"],
     ["The bill explodes", "AWS Budgets alerts at 50 % and 100 %"],
   ], M, 2.8, 7.0, [2.6, 4.4], { size: 12, rowH: [0.3, 0.45, 0.45, 0.45, 0.45, 0.45, 0.45] });
   s.addShape(SH.ROUNDED_RECTANGLE, { x: 8.0, y: 2.45, w: 4.7, h: 3.75, rectRadius: 0.08, fill: { color: C.accent6 }, line: { color: C.accent6 }, objectName: "Weak panel" });
@@ -563,6 +569,7 @@ section(19, "Security and privacy", "03", "Security & privacy", ["Where the data
     ["", "No API key on the vLLM servers, no TLS."],
     ["", "Compose publishes the ports on every interface; k3s LoadBalancer services open a host port."],
     ["", "Updates of vLLM, CUDA drivers and images are ours."],
+    ["", "IMDSv2 does not stop a pod: hop limit 2 lets pods use the instance role."],
   ], 8.25, 2.95, 4.25, 2.2, { size: 13, space: 6 });
   label(s, "FOR PRODUCTION, AT LEAST", 8.25, 4.75, 4, 0.3, { size: 11, bold: true, color: C.accent1, cs: 1.5 });
   label(s, "an API key, a reverse proxy with TLS, ports on 127.0.0.1 only. Not in our costs: the real cost is a bit higher.", 8.25, 5.05, 4.25, 1.05, { size: 13, color: C.text1, valign: "top" });

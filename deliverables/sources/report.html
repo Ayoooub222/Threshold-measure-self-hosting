@@ -183,7 +183,7 @@ figcaption { font-size: 8.6pt; color: var(--muted); margin-top: 3pt; }
 <p>The behavior near the limit follows queueing theory. Below the server's capacity, requests are served almost as fast as they arrive and latency stays flat. As the arrival rate approaches capacity, waiting time grows very fast; above it, the queue grows without end during the whole step. Our audio server can serve about 2.4 requests per second: at 2.5 per second, the result depends on small variations between runs, and at 3 per second every run fails.</p>
 
 <h3>2.7 Percentiles, p95 and SLO</h3>
-<p>Each step gives one latency per request: 120 values for an audio step. To summarize them, the usual choice in operations is not the mean but a <strong>percentile</strong>. The <strong>p95</strong> is the latency under which 95 % of the requests finish: only 1 request in 20 is slower. A <strong>service level objective (SLO)</strong> is the target we set on it, for example "p95 under 5 seconds".</p>
+<p>Each step gives one latency per request: from 30 to 180 values for an audio step (120 at 2 requests per second). To summarize them, the usual choice in operations is not the mean but a <strong>percentile</strong>. The <strong>p95</strong> is the latency under which 95 % of the requests finish: only 1 request in 20 is slower. A <strong>service level objective (SLO)</strong> is the target we set on it, for example "p95 under 5 seconds".</p>
 <figure><img src="p95_vs_mean.png"><figcaption>Figure 1. Mean and p95 latency of every k6 audio run. Far from the limit they are almost equal; near it, they separate, and only the p95 shows that some users wait much longer.</figcaption></figure>
 <table>
   <tr><th></th><th>For</th><th>Against</th></tr>
@@ -239,7 +239,7 @@ figcaption { font-size: 8.6pt; color: var(--muted); margin-top: 3pt; }
 <h2>4. Results</h2>
 <h3>4.1 Sustained throughput under load</h3>
 <figure><img src="load_slo.png"><figcaption>Figure 2. p95 latency against the arrival rate, three runs per step. Past the sustained rate, queues build up and the p95 explodes.</figcaption></figure>
-<p>On the 3070, <strong>audio holds its SLO up to 2.0 requests per second</strong> (7,200 transcriptions per hour, about 130 hours of audio per GPU hour) with a p95 of about 1.2 s. At 2.5 requests per second two runs out of three miss it, and at 3 the p95 reaches 13 to 16 s. <strong>Vision holds its 30 s SLO up to 0.1 page per second</strong> (360 pages per hour), with a p95 of 24.8 s.</p>
+<p>On the 3070, <strong>audio holds its SLO up to 2.0 requests per second</strong> (7,200 transcriptions per hour, about 130 hours of audio per GPU hour) with a p95 of at most 1.5 s (worst of the three runs). At 2.5 requests per second two runs out of three miss it, and at 3 the p95 reaches 13 to 16 s. <strong>Vision holds its 30 s SLO up to 0.1 page per second</strong> (360 pages per hour), with a p95 of at most 26.2 s.</p>
 
 <h3>4.2 Cost per 1000 requests</h3>
 <figure><img src="cost_vs_utilization.png"><figcaption>Figure 3. Cost per 1000 requests against utilization (log scales). Self-hosted costs fall as 1/u; API prices are flat. Where a curve crosses an API line, self-hosting becomes cheaper.</figcaption></figure>
@@ -307,10 +307,10 @@ figcaption { font-size: 8.6pt; color: var(--muted); margin-top: 3pt; }
 <table>
   <tr><th>Risk</th><th>What the Terraform code does</th><th>File</th></tr>
   <tr><td>Someone reaches the server from the internet</td><td>The security group has no inbound rule; the node is reached with AWS SSM Session Manager, without SSH and without a load balancer</td><td><code>network.tf</code>, <code>iam.tf</code></td></tr>
-  <tr><td>The instance's credentials are stolen</td><td>Its role can only list, read and write the results bucket; it cannot delete anything (least privilege)</td><td><code>iam.tf</code></td></tr>
+  <tr><td>The instance's credentials are stolen</td><td>Its only S3 rights are list, read and write on the results bucket; it cannot delete anything (least privilege). Its other policy is the one SSM needs</td><td><code>iam.tf</code></td></tr>
   <tr><td>The results leak or are lost</td><td>The S3 bucket blocks all public access, is encrypted (AES-256) and versioned</td><td><code>s3.tf</code></td></tr>
   <tr><td>Someone reads the disk</td><td>The root volume is encrypted</td><td><code>compute.tf</code></td></tr>
-  <tr><td>A container steals the instance credentials</td><td>Only IMDSv2: the metadata service requires a session token</td><td><code>compute.tf</code></td></tr>
+  <tr><td>A forged request (SSRF) reads the instance credentials</td><td>Only IMDSv2: the metadata service requires a session token, which a forged request cannot get. It does not stop a pod: the hop limit is 2 so that pods can reach the instance role</td><td><code>compute.tf</code></td></tr>
   <tr><td>The bill explodes</td><td>AWS Budgets alerts at 50 % and 100 % of a monthly limit (alerts only, the instance is not stopped)</td><td><code>budgets.tf</code></td></tr>
 </table>
 <p>The Groq and Gemini API keys are read from a file kept out of Git and never printed. The GitHub Actions used in CI are pinned by commit and updated by Dependabot. Since the code was never applied, these rules are checked in the code and in CI, not on a running instance.</p>
@@ -373,7 +373,7 @@ figcaption { font-size: 8.6pt; color: var(--muted); margin-top: 3pt; }
 <p><strong>API price.</strong> Groq bills 0.04 USD per hour of audio: 66.42 s / 3,600 × 0.04 = 0.000738 USD, that is 0.661 EUR per 1000 clips. Gemini Flash-Lite bills tokens: (3,235 input × 0.25 + 1,475 output × 1.50) / 10<sup>6</sup> = 0.00302 USD, that is 2.71 EUR per 1000 pages.</p>
 <p><strong>Break-even.</strong></p>
 <div class="formula">u* = H / (R × (P − v)) = 0.5622 / (4,466 × 0.000661) = 19 %<br>volume = H × 730 / (P − v) = 0.5622 × 730 / 0.000661 ≈ 621,000 transcriptions per month</div>
-<p><strong>Sensitivity.</strong> The laptop's lifetime is the most debatable assumption. Over 2 years instead of 3, every laptop cost is about 30 % higher (break-even against Gemini: 9.2 % instead of 6.4 %); over 4 years, about 20 % lower. No conclusion changes: the laptop stays by far the cheapest option, within its limits (one GPU, no redundancy, 360 pages per hour).</p>
+<p><strong>Sensitivity.</strong> The laptop's lifetime is the most debatable assumption. Over 2 years instead of 3, every laptop cost is about 30 % higher (break-even against Gemini: 9.2 % instead of 6.4 %); over 4 years, about 15 % lower (break-even against Gemini: 5.0 %). The electricity does not shrink with a longer lifetime, so the change is smaller than for H alone. No conclusion changes: the laptop stays by far the cheapest option, within its limits (one GPU, no redundancy, 360 pages per hour).</p>
 
 <h2 style="margin-top:18pt">B. Glossary</h2>
 <table class="gloss">

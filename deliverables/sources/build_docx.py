@@ -41,7 +41,7 @@ para(f"Durée visée : environ {round((tot['A'] + tot['M']) / 60)} min ({mmss(to
 
 doc.add_heading("Pour l'enregistrement", level=1)
 for t in [
-    "Ouvrir slides.pdf en plein écran (ou slides.pptx en mode présentation). Le texte de chaque slide est aussi dans les notes du .pptx : en mode présentateur, il s'affiche sur votre écran sans apparaître dans la vidéo.",
+    "Ouvrir slides_project_cloudllm.pdf en plein écran (ou slides_project_cloudllm.pptx en mode présentation). Le texte de chaque slide est aussi dans les notes du .pptx : en mode présentateur, il s'affiche sur votre écran sans apparaître dans la vidéo.",
     "Enregistrer l'écran et la voix (OBS, ou l'enregistreur de Windows : Win+Alt+R). Chacun peut enregistrer sa partie, puis on colle les deux morceaux.",
     "Si une partie dépasse son temps, ne pas accélérer : couper plutôt une phrase d'exemple. Les phrases de définition (inference, p95, SLO, utilization) sont celles à garder.",
     "Mettre la vidéo en ligne (YouTube en non répertorié, ou Drive) et vérifier que le lien s'ouvre sans être connecté.",
