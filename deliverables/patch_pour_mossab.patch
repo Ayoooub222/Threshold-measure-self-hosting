@@ -1,0 +1,90 @@
+From 44eadc790526b7b69ab1aace74b41fb858ecb684 Mon Sep 17 00:00:00 2001
+From: ER RABHI Ayoub <noreply@example.invalid>
+Date: Sat, 12 Dec 2026 14:21:35 +0000
+Subject: [PATCH] Fix IMDSv2 and IAM wording in the security table; remove
+ erreurs-relevees.md
+
+IMDSv2 protects against forged requests (SSRF), not pods: compute.tf sets
+hop limit 2 so that pods can reach the instance role. The instance role also
+has the SSM policy, so its only S3 rights are list, read and write.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_015EBXZEYLbbiSSDQkci2GeA
+---
+ docs/report.md      |  4 ++--
+ erreurs-relevees.md | 46 ---------------------------------------------
+ 2 files changed, 2 insertions(+), 48 deletions(-)
+ delete mode 100644 erreurs-relevees.md
+
+diff --git a/docs/report.md b/docs/report.md
+index 630a896..e6a5aab 100644
+--- a/docs/report.md
++++ b/docs/report.md
+@@ -348,10 +348,10 @@ but never applied, so these rules are checked in the code, not on a running inst
+ | Risk | What the Terraform code does | File |
+ |---|---|---|
+ | Someone reaches the server from the internet | The security group has no inbound rule. The node is reached with SSM Session Manager, without SSH and without a load balancer | `network.tf`, `iam.tf` |
+-| The instance role is stolen | The role can only list, read and write the results bucket. It cannot delete anything | `iam.tf` |
++| The instance role is stolen | Its only S3 rights are list, read and write on the results bucket. It cannot delete anything (its other policy is the one SSM needs) | `iam.tf` |
+ | The results leak or are lost | The S3 bucket blocks all public access, is encrypted (AES-256) and versioned | `s3.tf` |
+ | Someone reads the disk | The root volume is encrypted | `compute.tf` |
+-| A pod reads the instance credentials through the metadata service | IMDSv2 only (a token is required) | `compute.tf` |
++| A forged request (SSRF) reads the instance credentials through the metadata service | IMDSv2 only (a session token is required, which a forged request cannot get). It does not stop a pod: the hop limit is 2 so that pods can reach the instance role | `compute.tf` |
+ | The bill explodes | AWS Budgets alerts at 50 % and 100 % of a monthly limit (alerts only, AWS does not stop the instance) | `budgets.tf` |
+ 
+ The API keys of Groq and Gemini are read from a `.env` file that is not in Git, and they are never
+diff --git a/erreurs-relevees.md b/erreurs-relevees.md
+deleted file mode 100644
+index 3b6f59d..0000000
+--- a/erreurs-relevees.md
++++ /dev/null
+@@ -1,46 +0,0 @@
+-# Erreurs relevées dans la V2 (slides, script, rapport)
+-
+-Fichier temporaire, à supprimer une fois les corrections faites.
+-Tous les chiffres ont été vérifiés avec `results/benchmark/` et `conf/`. Le reste de la V2 est juste.
+-
+-## À corriger en priorité
+-
+-1. **Des p95 sont moyennés, alors que la V2 dit qu'on ne le fait jamais** (slide 10, rapport §2.7).
+-   - Slide 11 et rapport §4.1, « p95 ≈ 1.2 s » : c'est la moyenne des 3 runs (0,98 / 1,07 / 1,53 s).
+-   - Slide 11 et rapport §4.1, « p95 24.8 s » : c'est aussi une moyenne (23,5 / 26,2 / 24,7 s).
+-   - Sur la slide 11, le graphique montre 1,5 s, le titre dit 1,2 s et l'oral dit « about 1 second ».
+-   - Correction : « p95 ≤ 1.5 s » et « p95 ≤ 26.2 s » (le pire run), partout, oral compris.
+-2. **« A pod steals the credentials → IMDSv2 only »** (slide 21 ; rapport §5.2 : « A container steals… »). C'est faux :
+-   `infra/aws/compute.tf` met un hop limit à 2 justement « so that pods can reach the instance role ».
+-   IMDSv2 protège contre une requête falsifiée (SSRF), pas contre un pod.
+-   - Correction : « A forged request (SSRF) reads the credentials → IMDSv2: a token is required ».
+-   - La même erreur est dans `docs/report.md` (ligne 354).
+-
+-## À corriger aussi
+-
+-3. **Slide 10** : dans les enregistrements, le run à 4,8 s / 7,8 s est le 3e, pas le 2e (la figure 1 du rapport les met dans le bon ordre).
+-   Renuméroter les barres, ou dire « in one run » à l'oral (le script dit « In the second run »).
+-4. **Rapport, annexe A** : « over 4 years, about 20 % lower » → c'est en fait **about 15 % lower** (0,235 → 0,198 € ; 0,0117 → 0,0099 €).
+-5. **Slide 18** : le point « measured: 2B » est dessiné vers 0,75 €, sous la courbe. Il doit être sur la courbe, à 0,99 €.
+-
+-## Mineurs
+-
+-6. **Rapport §2.7** : « 120 values for an audio step » n'est vrai qu'à 2 req/s (entre 30 et 178 selon le palier).
+-7. **Slide 21 et rapport §5.2** : « can only list, read and write the results bucket ». Le rôle a aussi la politique SSM (`iam.tf`, ligne 40).
+-   Écrire plutôt « its only S3 rights are list, read and write on the results bucket ».
+-8. **Slide 20 et oral** : « Free tiers, like the ones we used, often allow it » laisse croire que Groq aussi entraîne ses modèles sur nos données.
+-   Seul le cas de Gemini est documenté : « Gemini's free tier, which we used, allows it ».
+-9. **Script** :
+-   - Dans le tableau de minutage, le titre de la slide 5 n'est pas le bon : son vrai titre est « Same job, same quality, then compare prices ».
+-   - « Ouvrir slides.pdf » → le fichier s'appelle `V2_slides_project_cloudllm.pdf`.
+-
+-explication : 
+-1. Moyenne des p95 et contradiction entre trois valeurs — Confirmé (avec un point bonus à corriger)
+-Le rapport (§2.7) et la slide 10 énoncent explicitement la règle statistique correcte : les percentiles ne se moyennent pas entre runs (« Percentiles cannot be averaged across runs »). Or, juste après, les documents enfreignent leur propre règle :   Le rapport (§4.1) et la slide 11 affichent p95 ≈ 1.2 s pour l'audio et p95 24.8 s pour la vision. Même sans les JSON bruts, la moyenne arithmétique des valeurs citées dans l'analyse retombe exactement dessus : $(0{,}98 + 1{,}07 + 1{,}53)/3 = 1{,}193 \approx 1{,}2\text{ s}$ et $(23{,}5 + 26{,}2 + 24{,}7)/3 = 24{,}8\text{ s}$.   Pour l'audio à 2,0 req/s, vous avez effectivement trois chiffres différents pour la même métrique : 1.2 s en haut de la slide 11 et dans le rapport, 1.5 s sur le graphique de la slide 11 (qui trace explicitement le worst p95 of 3 runs), et « about 1 second » dans le script oral.   Détail supplémentaire repéré : dans le rapport, la Figure 2 trace une courbe intitulée mean of 3 runs sur un graphique dont l'axe Y est p95 latency (s). Il faudra aussi retirer cette courbe moyenne (ou tracer le max/worst run) pour être totalement cohérent.   La correction proposée (p95 ≤ 1.5 s et p95 ≤ 26.2 s) est rigoureuse : pour résumer plusieurs runs sans moyenner des percentiles, on borne par le pire run (ou on donne l'intervalle min–max des p95).2. IMDSv2 et vol de credentials par un pod/conteneur — Confirmé
+-Le rapport (§5.2) écrit bien « A container steals the instance credentials → Only IMDSv2 » et la slide 21 écrit « A pod steals the credentials → IMDSv2 only ». Sur le plan technique AWS/Kubernetes, c'est inexact :   IMDSv2 impose d'abord une requête PUT pour obtenir un jeton de session avant de lire les métadonnées (GET). Cela bloque efficacement les attaques SSRF (requêtes falsifiées côté serveur, généralement limitées à un simple GET sans en-tête personnalisé) et les proxys mal configurés.En revanche, IMDSv2 n'empêche pas un pod ou un conteneur compromis d'obtenir des credentials s'il peut joindre l'IP 169.254.169.254 : un code exécuté dans le pod peut tout à fait envoyer le PUT puis le GET. Ce qui bloque les conteneurs/pods, c'est un http_put_response_hop_limit = 1 (le paquet expire avant de franchir le pont réseau du conteneur) ou une NetworkPolicy. Si votre compute.tf fixe volontairement hop_limit = 2 pour laisser les pods accéder au rôle d'instance, alors l'affirmation actuelle est directement contredite par votre propre Terraform. La reformulation sur le SSRF est donc indispensable.À corriger aussi3. Ordre des runs sur la slide 10 — Confirmé sur le texte et la recommandation
+-Le script oral indique bien « Montrer la 2e paire de barres » et dit « In the second run, the mean is 4.8 seconds... p95 is 7.8 seconds », en écho aux barres run 1, run 2, run 3 de la slide 10. Je ne peux pas vérifier l'horodatage « 21h10 » sans les JSON du dépôt, mais le rapport (Figure 1) utilise déjà la formulation neutre « one run has a mean of 4.8 s... ». Passer à « in one run » à l'oral (et remettre les barres de la slide 10 dans l'ordre chronologique des runs si elles sont inversées) règle le problème proprement.   4. Sensibilité sur 4 ans dans l'annexe A (« about 20 % lower » vs 15–16 %) — Confirmé par le calcul
+-L'annexe A fixe pour le laptop : $H_{3\text{ ans}} = \frac{1400}{3 \times 8760} + 0{,}040 \times 0{,}194 = 0{,}05327 + 0{,}00776 = 0{,}06103\text{ €/h}$, avec un coût variable d'électricité $v$ de $0{,}066\text{ €/1000 pages}$ (vision, $R = 360\text{/h}$) et $0{,}0032\text{ €/1000 clips}$ (audio, $R = 7200\text{/h}$). Sur 4 ans, seul l'amortissement change :   $$H_{4\text{ ans}} = \frac{1400}{4 \times 8760} + 0{,}00776 = 0{,}03995 + 0{,}00776 = 0{,}04771\text{ €/h}$$À 100 % d'utilisation (la même base que le « about 30% higher » cité juste avant pour 2 ans, qui correspond bien à +31,4 % en vision et +31,7 % en audio) :   Vision : $0{,}06103 / 360 \times 1000 + 0{,}066 = 0{,}2355\text{ €}$ passe à $0{,}04771 / 360 \times 1000 + 0{,}066 = 0{,}1985\text{ €}$, soit −15,7 %.Audio : $0{,}06103 / 7200 \times 1000 + 0{,}0032 = 0{,}01168\text{ €}$ passe à $0{,}04771 / 7200 \times 1000 + 0{,}0032 = 0{,}00983\text{ €}$, soit −15,8 %.L'écart vient du fait que les −20 % correspondent en réalité à la baisse de $H$ seul (−21,8 %) ou du coût à faible utilisation (à 10 %, la baisse est de −21 %), car l'électricité fixe et variable ($v$) ne baisse pas quand on allonge la durée de vie du PC. Corriger en « about 15–16% lower » (ou préciser « at full load ») rétablit la cohérence avec le +30 % sur 2 ans.5. Point « measured: 2B » sur la slide 18 — Confirmé sur les chiffres
+-Le coût mesuré de g5.xlarge spot à 100 % d'utilisation est bien de 0,99 € / 1000 pages dans le rapport (§4.2) et sur la slide 15. C'est d'ailleurs cette valeur qui définit la pente de la courbe de projection sur la slide 18 : $2{,}71 / 0{,}99 \times 2\text{B} \approx 5{,}47\text{B} \approx 5{,}5\text{B}$. Le script demande effectivement de pointer ce point mesuré. Je ne peux pas mesurer au pixel près sa hauteur dans le rendu de la slide 18, mais s'il apparaît vers 0,75 € sous la droite sur votre export, c'est incontestablement une erreur graphique à replacer sur la courbe à 0,99 €.   Mineurs6. « 120 values for an audio step » (§2.7 du rapport) — Confirmé
+-Le §2.6 précise que les paliers audio vont de 0.5 à 3.0 req/s pendant 60 s. Un palier produit donc entre $0{,}5 \times 60 = 30$ valeurs et $3{,}0 \times 60 = 180$ valeurs (178 si les dernières requêtes ne terminent pas avant la fin) ; le chiffre 120 cité au §2.7 ne vaut que pour le palier retenu de 2.0 req/s ($2 \times 60 = 120$). Il suffit d'écrire « e.g. 120 values for an audio step at 2 req/s ».   7. Droits du rôle IAM (slide 21 et §5.2) — Confirmé
+-Même sans lire iam.tf, la contradiction est visible directement dans le même tableau : la première ligne explique que la machine est administrée via AWS SSM Session Manager (en référençant iam.tf dans le rapport). Sur AWS, Session Manager impose d'attacher une politique SSM au rôle d'instance. La deuxième ligne ne peut donc pas affirmer que ce rôle peut uniquement lister, lire et écrire dans S3. Écrire « its only S3 rights are... » rend la phrase exacte.   8. Ambiguïté sur Groq concernant l'entraînement sur les données (slide 20 et oral) — Confirmé
+-Le rapport (§5.1) est précis : il cite uniquement les conditions du palier gratuit de Gemini comme exemple documenté. À l'inverse, le script oral et la slide 20 mentionnent « Google or Groq » puis enchaînent directement sur « Free tiers, like the ones we used, often allow it ». Même si le mot often évite une contre-vérité stricte, l'enchaînement laisse entendre que Groq entraîne aussi ses modèles sur vos audios. Mentionner explicitement « Google's free Gemini tier, for example » aligne l'oral et la slide avec le rapport.   9. Incohérences mineures dans le script oral — Confirmé (avec un 2e emplacement)Dans le tableau de minutage, la slide 5 porte l'ancien titre What we compare, and how we judge quality, alors que la slide 5 du PDF s'intitule Same job, same quality, then compare prices. À noter : cet ancien titre apparaît aussi dans l'en-tête du corps du script (Slide 5 · What we compare, and how we judge quality (0:50)) — pensez à corriger les deux endroits.   La consigne d'enregistrement mentionne bien Ouvrir slides.pdf, alors que le fichier livré s'appelle V2_slides_project_cloudllm.pdf
+-- 
+2.43.0
+
