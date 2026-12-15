@@ -1,7 +1,8 @@
-# Local data, models and secrets 
+# Local data, models and secrets
 data/
 models/
 .env*
+!.env.example
 
 # Generated outputs
 mlruns/
@@ -16,6 +17,9 @@ __pycache__/
 *.pyc
 .pytest_cache/
 .ruff_cache/
+.mypy_cache/
+*.egg-info/
+.ipynb_checkpoints/
 
 # Terraform
 infra/**/.terraform/
@@ -27,3 +31,9 @@ CONTEXT.md
 CLAUDE.md
 .claude/settings.local.json
 notebooks/
+
+# OS and editor files
+.DS_Store
+Thumbs.db
+*.swp
+*.log

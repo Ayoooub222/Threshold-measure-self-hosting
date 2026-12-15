@@ -104,7 +104,7 @@ The `.env` file holds:
 | `MODELS_DIR` | weights folder, mounted read-only in the containers (`./models` by default) |
 | `IMAGE_DIFFUSION`, `IMAGE_VAE`, `IMAGE_LLM` | image model files, relative to `MODELS_DIR` |
 | `AUDIO_MODEL_DIR` | Whisper model folder, relative to `MODELS_DIR` |
-| `VLLM_API_KEY` | key read by the vision client (`src/utils/loader.py`); **not in `.env.example`**, add it |
+| `VLLM_API_KEY` | key sent by the vision client (`src/utils/loader.py`) and k6; any non-empty value works with the local servers |
 | `GROQ_API_KEY`, `GEMINI_API_KEY` | optional, for `runner_api` (free tiers) |
 
 Expected weights in `./models`: `Qwen3-VL-2B-Instruct`, `Qwen3-VL-8B-Instruct-GGUF`,
